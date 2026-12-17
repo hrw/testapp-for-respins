@@ -60,7 +60,8 @@ Aplikacja wstaje na http://127.0.0.1:5000 (zmienne: `QAT_HOST`, `QAT_PORT`, `QAT
   (kopiuje spiny i testy z najnowszego release'u).
 - **Testers** (górny pasek) — statystyki udziału: w ilu buildach każdy tester
   się podpisał (build liczy się raz), udział procentowy, łączna liczba
-  sign-offów i ostatni build.
+  sign-offów i ostatni build, plus odznaki Fedora za przetestowaną liczbę
+  buildów (progi 1/10/20/30/40/50; artwork: Fedora Badges, CC-BY-SA).
 - **Siatka** — klik w komórkę otwiera modal: odhacz testery (sign-off), opcjonalnie
   dodaj notatkę do komórki (Ctrl+Enter zapisuje, Clear czyści). Pasek u góry = progres
   całego buildu, dolny wiersz = progres per spin. Kolory plakietek = testerzy.

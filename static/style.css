@@ -210,6 +210,9 @@ section h2 { font-size: 18px; border-bottom: 1px solid var(--border); padding-bo
 .stats-table thead th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
 .stats-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .stats-table .bar { display: inline-block; vertical-align: middle; margin-right: 8px; }
+.stats-table .badge-icon { width: 34px; height: 34px; margin-right: 3px; vertical-align: middle; }
+.stats-table .badge-icon.locked { opacity: .28; filter: grayscale(1); }
+.badges-cell { white-space: nowrap; }
 
 /* legend */
 .legend-list { columns: 2; column-gap: 30px; margin: 0; padding-left: 18px; }

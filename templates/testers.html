@@ -18,6 +18,7 @@
       <th>Share of all releases</th>
       <th class="num">Sign-offs</th>
       <th>Last build</th>
+      <th>Badges</th>
     </tr>
   </thead>
   <tbody>
@@ -37,10 +38,26 @@
         <span class="muted">—</span>
         {%- endif -%}
       </td>
+      <td class="badges-cell">
+        {%- for b in t.badges %}
+        <img class="badge-icon" src="{{ url_for('static', filename=b.img) }}"
+             alt="Respins Testing badge, {{ b.step }} builds" width="34" height="34"
+             title="Respins Testing — tested {{ b.step }} build{{ '' if b.step == 1 else 's' }}">
+        {%- endfor %}
+        {%- if t.next_badge %}
+        <img class="badge-icon locked" src="{{ url_for('static', filename=t.next_badge.img) }}"
+             alt="Next badge at {{ t.next_badge.step }} builds" width="34" height="34"
+             title="Next badge at {{ t.next_badge.step }} builds">
+        {%- endif %}
+      </td>
     </tr>
     {% else %}
-    <tr><td colspan="5" class="muted">No testers yet — import a sheet or sign off in a grid first.</td></tr>
+    <tr><td colspan="6" class="muted">No testers yet — import a sheet or sign off in a grid first.</td></tr>
     {% endfor %}
   </tbody>
 </table>
+<p class="muted small" style="margin-top: 12px">
+  Badges from <a href="https://badges.fedoraproject.org/category/respins">badges.fedoraproject.org — Respins</a>
+  (steps: 1, 10, 20, 30, 40, 50 builds); the dimmed one is the next to earn. Artwork: Fedora Badges, CC-BY-SA.
+</p>
 {% endblock %}

@@ -36,6 +36,9 @@ def q1(sql, args=()):
 # builds are named after their build date, e.g. "F45-20261215"
 _DATE_RE = re.compile(r"\d{8}")
 
+# Fedora badges for respins testing — https://badges.fedoraproject.org/category/respins
+RESPIN_BADGE_STEPS = (1, 10, 20, 30, 40, 50)
+
 
 def release_sort_key(r):
     """Newest first: sort by the YYYYMMDD embedded in the name, id as tie-break.
@@ -177,12 +180,16 @@ def testers_page():
     """):
         rids = per_tester.get(t["id"], [])
         last = max(rids, key=lambda rid: release_sort_key({"name": rel_names[rid], "id": rid})) if rids else None
+        earned = [s for s in RESPIN_BADGE_STEPS if s <= t["releases"]]
+        nxt = next((s for s in RESPIN_BADGE_STEPS if s > t["releases"]), None)
         testers.append({
             "id": t["id"], "name": t["name"],
             "releases": t["releases"], "signoffs": t["signoffs"],
             "pct": round(100 * t["releases"] / releases_total) if releases_total else 0,
             "last_release_id": last,
             "last_release_name": rel_names.get(last, "—") if last else "—",
+            "badges": [{"step": s, "img": f"badges/respins-testing-{s}.png"} for s in earned],
+            "next_badge": {"step": nxt, "img": f"badges/respins-testing-{nxt}.png"} if nxt else None,
         })
     testers.sort(key=lambda t: (-t["releases"], -t["signoffs"], t["name"].lower()))
     return render_template("testers.html", testers=testers, releases_total=releases_total)
