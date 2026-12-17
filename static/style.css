@@ -114,8 +114,8 @@ label input { display: block; width: 100%; margin-top: 4px; }
   background: var(--panel-2); color: var(--text); border: 1px solid var(--border); font: inherit;
 }
 .btn:hover { border-color: var(--accent); }
-.btn.primary { background: var(--accent-deep); border-color: var(--accent); }
-.btn.primary:hover { background: var(--accent); color: #08111c; }
+.btn.primary { background: var(--accent-deep); border-color: var(--accent); color: #ffffff; }
+.btn.primary:hover { background: var(--accent); color: #ffffff; }
 .btn.danger:hover { border-color: var(--danger); color: var(--danger); }
 .icon-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; padding: 4px; }
 .icon-btn:hover { color: var(--danger); }
@@ -291,7 +291,7 @@ section h2 { font-size: 18px; border-bottom: 1px solid var(--border); padding-bo
 .dropdown { position: relative; }
 .dropdown > summary { list-style: none; cursor: pointer; }
 .dropdown > summary::-webkit-details-marker { display: none; }
-.dropdown[open] > summary { background: var(--accent); color: #08111c; }
+.dropdown[open] > summary { background: var(--accent); color: #ffffff; }
 .dd-form {
   position: absolute; right: 0; top: calc(100% + 8px); z-index: 60;
   background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
