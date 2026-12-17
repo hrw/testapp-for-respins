@@ -1,0 +1,10 @@
+{# renders one grid cell (td); also returned by POST /api/cell #}
+{% macro cell(test, target, signers, note) -%}
+<td class="cell {{ 'done' if signers else 'todo' }}"
+    data-test="{{ test.id }}" data-target="{{ target.id }}"
+    data-test-name="{{ test.name }}" data-target-name="{{ target.name }}"
+    data-signers='{{ signers | tojson }}' data-note="{{ note }}">
+  {%- for s in signers %}<span class="badge p-{{ s.id % 8 }}">{{ s.name }}</span>{% endfor %}
+  {%- if note %}<span class="cell-note" title="{{ note }}">{{ note | truncate(38) }}</span>{% endif -%}
+</td>
+{%- endmacro %}

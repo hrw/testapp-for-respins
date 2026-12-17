@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Releases</h1>
+    <p class="muted">{{ releases|length }} build test{{ "" if releases|length == 1 else "s" }} — pick one to open its sign-off grid.</p>
+  </div>
+</div>
+
+<div class="cards">
+  {% for r in releases %}
+  <div class="card release-card">
+    <a class="card-link" href="{{ url_for('release', rid=r.id) }}" aria-label="Open {{ r.name }}"></a>
+    <div class="card-top">
+      <span class="build">{{ r.name }}</span>
+      <span class="chip">{{ r.signoffs }} sign-off{{ "" if r.signoffs == 1 else "s" }}</span>
+    </div>
+    {% if r.kernel %}<div class="muted small">kernel {{ r.kernel }}</div>{% endif %}
+    <div class="bar"><span style="width: {{ r.pct }}%"></span></div>
+    <div class="card-meta muted small">{{ r.done }} / {{ r.total }} cells signed · {{ r.pct }}%</div>
+    <form class="card-del" method="post" action="{{ url_for('releases_delete', rid=r.id) }}"
+          onsubmit="return confirm('Delete release {{ r.name }} and all its data?')">
+      <button class="icon-btn" title="Delete release" type="submit">✕</button>
+    </form>
+  </div>
+  {% endfor %}
+
+  <div class="card new-release">
+    <h3 style="margin: 0 0 12px">New release</h3>
+    <form method="post" action="{{ url_for('releases_add') }}">
+      <label>Build name
+        <input name="name" placeholder="F45-20270105" required>
+      </label>
+      <label>Kernel
+        <input name="kernel" placeholder="7.3.8-300">
+      </label>
+      <button class="btn primary" type="submit">Create</button>
+    </form>
+    <p class="muted small" style="margin-top: 10px">A new release starts with the spins &amp; tests of the most recent one.</p>
+  </div>
+</div>
+{% endblock %}

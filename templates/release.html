@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% from "_macros.html" import cell %}
+{% block title %}{{ release.name }} · Fedora QA Tracker{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>{{ release.name }}
+      {% if release.kernel %}<span class="chip">kernel {{ release.kernel }}</span>{% endif %}
+    </h1>
+    <div class="muted small">Created {{ release.created_at }} · click a cell to sign off or add a note.</div>
+  </div>
+  <div class="head-side">
+    <div class="overall">
+      <div class="bar big"><span id="release-bar" style="width: {{ rel_pct }}%"></span></div>
+      <span class="pct" id="release-pct">{{ rel_pct }}%</span>
+    </div>
+    <select onchange="if (this.value) location.href = this.value" title="Switch release">
+      {% for r in releases %}
+      <option value="{{ url_for('release', rid=r.id) }}" {{ "selected" if r.id == release.id }}>{{ r.name }}</option>
+      {% endfor %}
+    </select>
+    <form method="post" action="{{ url_for('releases_delete', rid=release.id) }}"
+          onsubmit="return confirm('Delete release {{ release.name }} and all its data?')">
+      <button class="btn danger" type="submit">Delete</button>
+    </form>
+  </div>
+</div>
+
+<div class="grid-scroll">
+<table class="grid" id="grid">
+  <thead>
+    <tr>
+      <th class="rowhead">Test / Spin</th>
+      {% for t in targets %}<th>{{ t.name }}</th>{% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for group in groups %}
+    <tr class="group-row">
+      <td colspan="{{ targets|length + 1 }}">{{ group.name }}{% if group.description %} <span class="group-desc">{{ group.description }}</span>{% endif %}</td>
+    </tr>
+    {% for test in group.tests %}
+    <tr>
+      <th class="rowhead" title="{{ test.description }}">{{ test.name }}</th>
+      {% for t in targets %}
+        {{ cell(test, t, cells.get((test.id, t.id), []), cell_notes.get((test.id, t.id), "")) }}
+      {% endfor %}
+    </tr>
+    {% endfor %}
+    {% endfor %}
+    <tr class="progress-row">
+      <th class="rowhead">Progress</th>
+      {% for t in targets %}<td class="colprogress" data-target="{{ t.id }}">{{ target_pct[t.id] }}%</td>{% endfor %}
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<section id="notes">
+  <h2>Notes</h2>
+  <div class="notes-grid">
+    {% for t in targets %}
+    <div class="note-card">
+      <h3>{{ t.name }}</h3>
+      {% for n in target_notes.get(t.id, []) %}
+      <div class="note">
+        <form class="note-del" method="post" action="{{ url_for('notes_delete', nid=n.id) }}"
+              onsubmit="return confirm('Delete this note?')">
+          <button class="icon-btn" title="Delete note" type="submit">✕</button>
+        </form>
+        {% if n.author %}<div class="note-author">{{ n.author }}</div>{% endif %}
+        <div class="note-text">{{ n.text }}</div>
+      </div>
+      {% else %}
+      <div class="muted small">No notes.</div>
+      {% endfor %}
+      <form class="note-form" method="post" action="{{ url_for('notes_add') }}">
+        <input type="hidden" name="release" value="{{ release.id }}">
+        <input type="hidden" name="target" value="{{ t.id }}">
+        <input name="author" placeholder="initials">
+        <textarea name="text" placeholder="note…" required></textarea>
+        <button class="btn" type="submit">Add</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section id="testers">
+  <h2>Testers</h2>
+  <div class="tester-chips">
+    {% for t in testers %}<span class="badge p-{{ t.id % 8 }}">{{ t.name }}</span>{% endfor %}
+    <span class="muted small" {% if testers %}hidden{% endif %}>No testers yet.</span>
+  </div>
+  <form class="add-inline" method="post" action="{{ url_for('testers_add') }}">
+    <input name="name" placeholder="New tester (initials / name)" required>
+    <button class="btn" type="submit">Add tester</button>
+  </form>
+</section>
+
+{% if legend %}
+<section id="legend">
+  <h2>What the tests mean</h2>
+  <ul class="legend-list">
+    {% for name, desc in legend %}
+    <li><strong>{{ name }}</strong> — {{ desc }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<div id="cell-modal" class="modal-backdrop hidden" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true">
+    <header>
+      <span id="modal-title"></span>
+      <button class="icon-btn" id="modal-close" type="button">✕</button>
+    </header>
+    <div class="modal-body">
+      <div id="modal-testers" class="modal-testers"></div>
+      <div class="modal-add-tester">
+        <input id="new-tester" placeholder="Add tester…">
+        <button id="add-tester-btn" class="btn" type="button">+</button>
+      </div>
+      <textarea id="modal-note" placeholder="Optional note for this cell (Ctrl+Enter saves)"></textarea>
+    </div>
+    <footer>
+      <button id="modal-clear" class="btn danger" type="button">Clear</button>
+      <button id="modal-save" class="btn primary" type="button">Save</button>
+    </footer>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.TESTERS = {{ testers | tojson }};
+  window.RELEASE_ID = {{ release.id }};
+</script>
+{% endblock %}
