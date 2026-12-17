@@ -30,7 +30,7 @@
             title="Toggle light / dark" aria-label="Toggle light / dark theme"></button>
   </nav>
 </header>
-<main class="wrap">
+<main class="wrap{% block main_extra %}{% endblock %}">
 {% block content %}{% endblock %}
 </main>
 <footer class="footer">Sign-offs are per tester — click a grid cell to update them.</footer>

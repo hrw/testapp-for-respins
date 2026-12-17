@@ -40,6 +40,9 @@ a:hover { text-decoration: underline; }
 
 .wrap { max-width: 1400px; margin: 0 auto; padding: 24px 20px 60px; }
 
+/* pages that opt into using the full window width (e.g. tester stats) */
+.wrap.wrap-full { max-width: none; }
+
 /* top bar */
 .topbar {
   display: flex; align-items: center; justify-content: space-between;
