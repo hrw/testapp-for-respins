@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block main_extra %} wrap-full{% endblock %}
+{% block title %}Structure · {{ release.name }} · Fedora QA Tracker{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>Structure <span class="muted">·</span> {{ release.name }}</h1>
+    <div class="muted small">Choose which spins (columns) and tests (rows) this build uses.</div>
+  </div>
+  <div class="head-side">
+    <a class="btn" href="{{ url_for('release', name=release.name) }}">← Back to grid</a>
+  </div>
+</div>
+
+<section>
+  <h2>Spins (columns)</h2>
+  <table class="struct-table">
+    <thead>
+      <tr>
+        <th class="num">#</th>
+        <th>Name</th>
+        <th>This build</th>
+        <th class="num">Order</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for t in targets %}
+      <tr class="{{ 'off' if not t.in_release }}">
+        <td class="num">{{ loop.index }}</td>
+        <td>
+          <form class="inline-form" method="post"
+                action="{{ url_for('structure_target_rename', name=release.name, tid=t.id) }}">
+            <input name="name" value="{{ t.name }}">
+            <button class="btn small" type="submit">Save</button>
+          </form>
+        </td>
+        <td>
+          {% if t.in_release %}
+          <form method="post" action="{{ url_for('structure_target_remove', name=release.name, tid=t.id) }}"
+                onsubmit="return confirm('Remove spin {{ t.name }} from this build? Its sign-offs in this build will be deleted.')">
+            <button class="btn small danger" type="submit">Remove</button>
+          </form>
+          {% else %}
+          <form method="post" action="{{ url_for('structure_target_add', name=release.name) }}">
+            <input type="hidden" name="name" value="{{ t.name }}">
+            <button class="btn small" type="submit">Include</button>
+          </form>
+          {% endif %}
+        </td>
+        <td class="num">
+          {% if t.in_release %}
+          <form class="inline-form" method="post"
+                action="{{ url_for('structure_target_move', name=release.name, tid=t.id) }}">
+            <input type="hidden" name="dir" value="up">
+            <button class="icon-btn" type="submit" {{ 'disabled' if t.first }}>↑</button>
+          </form>
+          <form class="inline-form" method="post"
+                action="{{ url_for('structure_target_move', name=release.name, tid=t.id) }}">
+            <input type="hidden" name="dir" value="down">
+            <button class="icon-btn" type="submit" {{ 'disabled' if t.last }}>↓</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <form class="add-inline" method="post" action="{{ url_for('structure_target_add', name=release.name) }}">
+    <input name="name" placeholder="New spin name…" required>
+    <button class="btn" type="submit">Add spin</button>
+  </form>
+  <p class="muted small">Renaming affects every build. Removing only unlinks the spin from this build; a spin used by no build disappears.</p>
+</section>
+
+<section>
+  <h2>Sections &amp; tests (rows)</h2>
+  {% for g in groups %}
+  <div class="group-edit">
+    <div class="group-edit-head">
+      <form class="inline-form" method="post"
+            action="{{ url_for('structure_group_rename', name=release.name, gid=g.id) }}">
+        <input class="group-name-input" name="name" value="{{ g.name }}">
+        <button class="btn small" type="submit">Save</button>
+      </form>
+      <form method="post" action="{{ url_for('structure_group_remove', name=release.name, gid=g.id) }}"
+            onsubmit="return confirm('Delete section {{ g.name }} with ALL its tests and their sign-offs in EVERY build?')">
+        <button class="btn small danger" type="submit">Delete section</button>
+      </form>
+    </div>
+    <table class="struct-table">
+      <tbody>
+        {% for t in g.tests %}
+        <tr class="{{ 'off' if not t.in_release }}">
+          <td>
+            <form class="inline-form" method="post"
+                  action="{{ url_for('structure_test_rename', name=release.name, tid=t.id) }}">
+              <input name="name" value="{{ t.name }}">
+              <button class="btn small" type="submit">Save</button>
+            </form>
+          </td>
+          <td>
+            {% if t.in_release %}
+            <form method="post" action="{{ url_for('structure_test_remove', name=release.name, tid=t.id) }}"
+                  onsubmit="return confirm('Remove test {{ t.name }} from this build? Its sign-offs in this build will be deleted.')">
+              <button class="btn small danger" type="submit">Remove</button>
+            </form>
+            {% else %}
+            <form method="post" action="{{ url_for('structure_test_add', name=release.name) }}">
+              <input type="hidden" name="group_id" value="{{ g.id }}">
+              <input type="hidden" name="name" value="{{ t.name }}">
+              <button class="btn small" type="submit">Include</button>
+            </form>
+            {% endif %}
+          </td>
+          <td class="num">
+            <form class="inline-form" method="post"
+                  action="{{ url_for('structure_test_move', name=release.name, tid=t.id) }}">
+              <input type="hidden" name="dir" value="up">
+              <button class="icon-btn" type="submit" {{ 'disabled' if t.first }}>↑</button>
+            </form>
+            <form class="inline-form" method="post"
+                  action="{{ url_for('structure_test_move', name=release.name, tid=t.id) }}">
+              <input type="hidden" name="dir" value="down">
+              <button class="icon-btn" type="submit" {{ 'disabled' if t.last }}>↓</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <form class="add-inline" method="post" action="{{ url_for('structure_test_add', name=release.name) }}">
+      <input type="hidden" name="group_id" value="{{ g.id }}">
+      <input name="name" placeholder="New test name…" required>
+      <button class="btn small" type="submit">Add test</button>
+    </form>
+  </div>
+  {% endfor %}
+  <form class="add-inline" method="post" action="{{ url_for('structure_group_add', name=release.name) }}">
+    <input name="name" placeholder="New section name…" required>
+    <button class="btn" type="submit">Add section</button>
+  </form>
+  <p class="muted small">Removing a test only unlinks it from this build; deleting a section removes its tests and sign-offs everywhere. Reordering tests affects all builds.</p>
+</section>
+{% endblock %}

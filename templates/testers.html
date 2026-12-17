@@ -34,7 +34,7 @@
       <td class="num muted">{{ t.signoffs }}</td>
       <td>
         {%- if t.last_release_id -%}
-        <a href="{{ url_for('release', rid=t.last_release_id) }}">{{ t.last_release_name }}</a>
+        <a href="{{ url_for('release', name=t.last_release_name) }}">{{ t.last_release_name }}</a>
         {%- else -%}
         <span class="muted">—</span>
         {%- endif -%}

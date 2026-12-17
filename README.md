@@ -56,8 +56,15 @@ Aplikacja wstaje na http://127.0.0.1:5000 (zmienne: `QAT_HOST`, `QAT_PORT`, `QAT
 
 ## Użycie
 
-- **Releases** — lista buildów z progresem; „New release" tworzy kolejny build
-  (kopiuje spiny i testy z najnowszego release'u).
+- **Releases** — lista buildów z progresem (URL-e po nazwie builda, np.
+  `/release/F45-20261215`); pasek „New release" tworzy kolejny build
+  (domyślnie kopiuje spiny i testy z najnowszego), a „+ New release" na
+  siatce kopiuje strukturę z aktualnego buildu i podpowiada nazwę z
+  dzisiejszą datą.
+- **Edit structure** (przycisk na siatce) — zarządzanie spinami (kolumnami)
+  oraz sekcjami i testami (wierszami) per build: dołączanie, usuwanie,
+  zmiana nazwy (globalna) i kolejność; spin/test nieużywany przez żaden
+  build znika całkowicie.
 - **Testers** (górny pasek) — statystyki udziału: w ilu buildach każdy tester
   się podpisał (build liczy się raz), udział procentowy, łączna liczba
   sign-offów i ostatni build, plus odznaki Fedora za przetestowaną liczbę

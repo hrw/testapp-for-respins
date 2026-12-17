@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Fedora QA – Build Test Tracker (Flask + SQLite)."""
+import datetime
 import os
 import re
+import sqlite3
 
 import db as dbm
-from flask import (Flask, abort, g, jsonify, redirect, render_template, request,
-                   url_for)
+from flask import (Flask, abort, flash, g, jsonify, redirect, render_template,
+                   request, url_for)
 
 app = Flask(__name__)
+app.config["SECRET_KEY"] = os.environ.get("QAT_SECRET", "respins-tracker-dev-key")
 app.config["DB_PATH"] = dbm.DB_PATH
 dbm.init_db()
 
@@ -49,29 +52,52 @@ def release_sort_key(r):
     return (m.group(0) if m else "99999999", r["id"])
 
 
+def latest_release_id(exclude=None):
+    rows = sorted(({"id": r["id"], "name": r["name"]} for r in q("SELECT id, name FROM releases")),
+                  key=release_sort_key, reverse=True)
+    for r in rows:
+        if r["id"] != exclude:
+            return r["id"]
+    return None
+
+
+def get_release(ident):
+    """Look up a release by its name; numeric ids keep working as a fallback."""
+    rel = q1("SELECT * FROM releases WHERE name = ?", (ident,))
+    if rel is None and ident.isdigit():
+        rel = q1("SELECT * FROM releases WHERE id = ?", (int(ident),))
+    return rel
+
+
 # --------------------------------------------------------------------- index
 
 @app.get("/")
 def index():
+    rel_rows = q("SELECT * FROM releases")
+    n_tests = {r["release_id"]: r["n"] for r in
+               q("SELECT release_id, COUNT(*) AS n FROM release_tests GROUP BY release_id")}
+    n_targets = {r["release_id"]: r["n"] for r in
+                 q("SELECT release_id, COUNT(*) AS n FROM release_targets GROUP BY release_id")}
+    signoffs = {r["release_id"]: r["n"] for r in
+                q("SELECT release_id, COUNT(*) AS n FROM results GROUP BY release_id")}
+    done = {r["release_id"]: r["n"] for r in q("""
+        SELECT x.release_id, COUNT(DISTINCT x.test_id || '-' || x.target_id) AS n
+        FROM results x
+        JOIN release_tests    rt ON rt.release_id = x.release_id AND rt.test_id   = x.test_id
+        JOIN release_targets tg ON tg.release_id = x.release_id AND tg.target_id = x.target_id
+        GROUP BY x.release_id
+    """)}
+
     releases = []
-    for r in q("SELECT * FROM releases"):
-        done = q1("""
-            SELECT COUNT(DISTINCT x.test_id || '-' || x.target_id) AS n
-            FROM results x
-            JOIN release_tests    rt ON rt.release_id = x.release_id AND rt.test_id   = x.test_id
-            JOIN release_targets tg ON tg.release_id = x.release_id AND tg.target_id = x.target_id
-            WHERE x.release_id = ?
-        """, (r["id"],))["n"]
-        total = q1("""
-            SELECT (SELECT COUNT(*) FROM release_tests    WHERE release_id = ?)
-                 * (SELECT COUNT(*) FROM release_targets WHERE release_id = ?) AS n
-        """, (r["id"], r["id"]))["n"]
-        signoffs = q1("SELECT COUNT(*) AS n FROM results WHERE release_id = ?", (r["id"],))["n"]
+    for r in rel_rows:
+        rid = r["id"]
+        total = n_tests.get(rid, 0) * n_targets.get(rid, 0)
+        d = done.get(rid, 0)
         releases.append({
-            "id": r["id"], "name": r["name"], "kernel": r["kernel"],
-            "created_at": r["created_at"], "done": done, "total": total,
-            "pct": round(100 * done / total) if total else 0,
-            "signoffs": signoffs,
+            "id": rid, "name": r["name"], "kernel": r["kernel"],
+            "created_at": r["created_at"], "done": d, "total": total,
+            "pct": round(100 * d / total) if total else 0,
+            "signoffs": signoffs.get(rid, 0),
         })
     releases.sort(key=release_sort_key, reverse=True)
     return render_template("index.html", releases=releases)
@@ -79,11 +105,12 @@ def index():
 
 # -------------------------------------------------------------- release grid
 
-@app.get("/release/<int:rid>")
-def release(rid):
-    rel = q1("SELECT * FROM releases WHERE id = ?", (rid,))
+@app.get("/release/<name>")
+def release(name):
+    rel = get_release(name)
     if rel is None:
         abort(404)
+    rid = rel["id"]
 
     targets = q("""
         SELECT t.* FROM targets t
@@ -147,11 +174,15 @@ def release(rid):
         if t["description"]:
             legend.setdefault(t["name"], t["description"])
 
+    today = datetime.date.today().strftime("%Y%m%d")
+    suggested_name = _DATE_RE.sub(today, rel["name"])
+
     return render_template(
         "release.html",
         release=rel, targets=targets, groups=groups, cells=cells,
         cell_notes=cell_notes, target_notes=target_notes, testers=testers,
         target_pct=target_pct, legend=list(legend.items()), rel_pct=rel_pct,
+        suggested_name=suggested_name,
         releases=sorted(({"id": r["id"], "name": r["name"]}
                          for r in q("SELECT id, name FROM releases")),
                         key=release_sort_key, reverse=True),
@@ -301,7 +332,8 @@ def testers_add():
 
 @app.post("/notes/add")
 def notes_add():
-    rid = request.form.get("release", type=int)
+    rel = get_release(request.form.get("release") or "")
+    rid = rel["id"] if rel else None
     tid = request.form.get("target", type=int)
     text = (request.form.get("text") or "").strip()
     author = (request.form.get("author") or "").strip()[:60]
@@ -310,7 +342,7 @@ def notes_add():
         db.execute("INSERT INTO target_notes (release_id, target_id, author, text) VALUES (?, ?, ?, ?)",
                    (rid, tid, author, text))
         db.commit()
-    return redirect((request.referrer or url_for("release", rid=rid)) + "#notes")
+    return redirect((request.referrer or url_for("index")) + "#notes")
 
 
 @app.post("/notes/<int:nid>/delete")
@@ -320,8 +352,7 @@ def notes_delete(nid):
         db = get_db()
         db.execute("DELETE FROM target_notes WHERE id = ?", (nid,))
         db.commit()
-    dest = request.referrer or url_for("release", rid=row["release_id"] if row else 0)
-    return redirect(dest)
+    return redirect(request.referrer or url_for("index"))
 
 
 @app.post("/releases/add")
@@ -331,31 +362,270 @@ def releases_add():
     if not name:
         return redirect(url_for("index"))
     db = get_db()
-    db.execute("INSERT OR IGNORE INTO releases (name, kernel) VALUES (?, ?)", (name, kernel))
-    db.commit()
+    try:
+        db.execute("INSERT INTO releases (name, kernel) VALUES (?, ?)", (name, kernel))
+        db.commit()
+    except sqlite3.IntegrityError:
+        flash(f'Release "{name}" already exists.')
+        return redirect(request.referrer or url_for("index"))
     rel = q1("SELECT id FROM releases WHERE name = ?", (name,))
-    # copy spins & tests from the most recent build
-    others = sorted(({"id": r["id"], "name": r["name"]}
-                     for r in q("SELECT id, name FROM releases WHERE id != ?", (rel["id"],))),
-                    key=release_sort_key, reverse=True)
-    if others:
-        latest = others[0]["id"]
+
+    # start from an existing build's spins & tests (default: the most recent one)
+    source = request.form.get("copy_from", type=int)
+    if source is None or q1("SELECT id FROM releases WHERE id = ?", (source,)) is None:
+        source = latest_release_id(exclude=rel["id"])
+    if source is not None:
         db.execute("""INSERT OR IGNORE INTO release_targets (release_id, target_id, sort_order)
                       SELECT ?, target_id, sort_order FROM release_targets WHERE release_id = ?""",
-                   (rel["id"], latest))
+                   (rel["id"], source))
         db.execute("""INSERT OR IGNORE INTO release_tests (release_id, test_id)
                       SELECT ?, test_id FROM release_tests WHERE release_id = ?""",
-                   (rel["id"], latest))
+                   (rel["id"], source))
         db.commit()
-    return redirect(url_for("release", rid=rel["id"]))
+    return redirect(url_for("release", name=name))
 
 
-@app.post("/releases/<int:rid>/delete")
-def releases_delete(rid):
-    db = get_db()
-    db.execute("DELETE FROM releases WHERE id = ?", (rid,))
-    db.commit()
+@app.post("/release/<name>/delete")
+def releases_delete(name):
+    rel = get_release(name)
+    if rel is not None:
+        db = get_db()
+        db.execute("DELETE FROM releases WHERE id = ?", (rel["id"],))
+        db.commit()
     return redirect(url_for("index"))
+
+
+# --------------------------------------------------------- structure editing
+
+@app.get("/release/<name>/structure")
+def structure(name):
+    rel = get_release(name)
+    if rel is None:
+        abort(404)
+    rid = rel["id"]
+
+    in_rel = {row["target_id"]: row["sort_order"]
+              for row in q("SELECT target_id, sort_order FROM release_targets WHERE release_id = ?", (rid,))}
+    targets = [dict(t) for t in q("SELECT * FROM targets")]
+    for t in targets:
+        t["in_release"] = t["id"] in in_rel
+        t["sort_order"] = in_rel.get(t["id"])
+    ordered = sorted((t for t in targets if t["in_release"]),
+                     key=lambda t: (t["sort_order"], t["id"]))
+    for i, t in enumerate(ordered):
+        t["first"] = i == 0
+        t["last"] = i == len(ordered) - 1
+    rest = sorted((t for t in targets if not t["in_release"]), key=lambda t: t["name"].lower())
+    targets = ordered + rest
+
+    test_ids = {row["test_id"] for row in q("SELECT test_id FROM release_tests WHERE release_id = ?", (rid,))}
+    groups = []
+    for g in q("SELECT * FROM test_groups ORDER BY sort_order, name"):
+        tests = [dict(t) for t in q("SELECT * FROM tests WHERE group_id = ? ORDER BY sort_order, id", (g["id"],))]
+        for i, t in enumerate(tests):
+            t["in_release"] = t["id"] in test_ids
+            t["first"] = i == 0
+            t["last"] = i == len(tests) - 1
+        groups.append({**dict(g), "tests": tests})
+
+    return render_template("structure.html", release=rel, targets=targets, groups=groups)
+
+
+@app.post("/release/<name>/targets/add")
+def structure_target_add(name):
+    rel = get_release(name)
+    if rel is None:
+        abort(404)
+    rid = rel["id"]
+    tname = (request.form.get("name") or "").strip()
+    if tname:
+        db = get_db()
+        row = q1("SELECT id FROM targets WHERE lower(name) = lower(?)", (tname,))
+        tid = row["id"] if row else None
+        if tid is None:
+            db.execute("INSERT INTO targets (name) VALUES (?)", (tname,))
+            tid = q1("SELECT last_insert_rowid() AS id")["id"]
+        order = q1("SELECT COALESCE(MAX(sort_order) + 1, 0) AS o FROM release_targets WHERE release_id = ?",
+                   (rid,))["o"]
+        db.execute("INSERT OR IGNORE INTO release_targets (release_id, target_id, sort_order) VALUES (?, ?, ?)",
+                   (rid, tid, order))
+        db.commit()
+    return redirect(url_for("structure", name=rel["name"]))
+
+
+@app.post("/release/<name>/targets/<int:tid>/remove")
+def structure_target_remove(name, tid):
+    rel = get_release(name)
+    if rel is None:
+        abort(404)
+    rid = rel["id"]
+    db = get_db()
+    db.execute("DELETE FROM release_targets WHERE release_id = ? AND target_id = ?", (rid, tid))
+    db.execute("DELETE FROM results WHERE release_id = ? AND target_id = ?", (rid, tid))
+    db.execute("DELETE FROM cell_notes WHERE release_id = ? AND target_id = ?", (rid, tid))
+    db.execute("DELETE FROM target_notes WHERE release_id = ? AND target_id = ?", (rid, tid))
+    # a spin no build uses anymore disappears entirely
+    db.execute("""DELETE FROM targets WHERE id = ?
+                  AND NOT EXISTS (SELECT 1 FROM release_targets WHERE target_id = ?)""", (tid, tid))
+    db.commit()
+    return redirect(url_for("structure", name=rel["name"]))
+
+
+@app.post("/release/<name>/targets/<int:tid>/rename")
+def structure_target_rename(name, tid):
+    rel = get_release(name)
+    if rel is None:
+        abort(404)
+    new = (request.form.get("name") or "").strip()
+    if new:
+        if q1("SELECT id FROM targets WHERE lower(name) = lower(?) AND id != ?", (new, tid)):
+            flash(f'Spin "{new}" already exists.')
+        else:
+            db = get_db()
+            db.execute("UPDATE targets SET name = ? WHERE id = ?", (new, tid))
+            db.commit()
+    return redirect(url_for("structure", name=rel["name"]))
+
+
+@app.post("/release/<name>/targets/<int:tid>/move")
+def structure_target_move(name, tid):
+    rel = get_release(name)
+    if rel is None:
+        abort(404)
+    ids = [r["target_id"] for r in q(
+        "SELECT target_id FROM release_targets WHERE release_id = ? ORDER BY sort_order, target_id",
+        (rel["id"],))]
+    if tid in ids:
+        i = ids.index(tid)
+        j = i - 1 if request.form.get("dir") == "up" else i + 1
+        if 0 <= j < len(ids):
+            ids[i], ids[j] = ids[j], ids[i]
+        db = get_db()
+        db.executemany("UPDATE release_targets SET sort_order = ? WHERE release_id = ? AND target_id = ?",
+                       [(n, rel["id"], t) for n, t in enumerate(ids)])
+        db.commit()
+    return redirect(url_for("structure", name=rel["name"]))
+
+
+@app.post("/release/<name>/tests/add")
+def structure_test_add(name):
+    rel = get_release(name)
+    if rel is None:
+        abort(404)
+    rid = rel["id"]
+    tname = (request.form.get("name") or "").strip()
+    gid = request.form.get("group_id", type=int)
+    if tname and gid is not None and q1("SELECT id FROM test_groups WHERE id = ?", (gid,)):
+        db = get_db()
+        row = q1("SELECT id FROM tests WHERE group_id = ? AND lower(name) = lower(?)", (gid, tname))
+        test_id = row["id"] if row else None
+        if test_id is None:
+            order = q1("SELECT COALESCE(MAX(sort_order) + 1, 0) AS o FROM tests WHERE group_id = ?",
+                       (gid,))["o"]
+            db.execute("INSERT INTO tests (group_id, name, sort_order) VALUES (?, ?, ?)", (gid, tname, order))
+            test_id = q1("SELECT last_insert_rowid() AS id")["id"]
+        db.execute("INSERT OR IGNORE INTO release_tests (release_id, test_id) VALUES (?, ?)", (rid, test_id))
+        db.commit()
+    return redirect(url_for("structure", name=rel["name"]))
+
+
+@app.post("/release/<name>/tests/<int:tid>/remove")
+def structure_test_remove(name, tid):
+    rel = get_release(name)
+    if rel is None:
+        abort(404)
+    rid = rel["id"]
+    db = get_db()
+    db.execute("DELETE FROM release_tests WHERE release_id = ? AND test_id = ?", (rid, tid))
+    db.execute("DELETE FROM results WHERE release_id = ? AND test_id = ?", (rid, tid))
+    db.execute("DELETE FROM cell_notes WHERE release_id = ? AND test_id = ?", (rid, tid))
+    # a test no build uses anymore disappears entirely
+    db.execute("""DELETE FROM tests WHERE id = ?
+                  AND NOT EXISTS (SELECT 1 FROM release_tests WHERE test_id = ?)""", (tid, tid))
+    db.commit()
+    return redirect(url_for("structure", name=rel["name"]))
+
+
+@app.post("/release/<name>/tests/<int:tid>/rename")
+def structure_test_rename(name, tid):
+    rel = get_release(name)
+    if rel is None:
+        abort(404)
+    new = (request.form.get("name") or "").strip()
+    test = q1("SELECT * FROM tests WHERE id = ?", (tid,))
+    if new and test is not None:
+        if q1("SELECT id FROM tests WHERE group_id = ? AND lower(name) = lower(?) AND id != ?",
+              (test["group_id"], new, tid)):
+            flash(f'Test "{new}" already exists in that section.')
+        else:
+            db = get_db()
+            db.execute("UPDATE tests SET name = ? WHERE id = ?", (new, tid))
+            db.commit()
+    return redirect(url_for("structure", name=rel["name"]))
+
+
+@app.post("/release/<name>/tests/<int:tid>/move")
+def structure_test_move(name, tid):
+    rel = get_release(name)
+    if rel is None:
+        abort(404)
+    test = q1("SELECT * FROM tests WHERE id = ?", (tid,))
+    if test is not None:
+        ids = [r["id"] for r in q(
+            "SELECT id FROM tests WHERE group_id = ? ORDER BY sort_order, id", (test["group_id"],))]
+        if tid in ids:
+            i = ids.index(tid)
+            j = i - 1 if request.form.get("dir") == "up" else i + 1
+            if 0 <= j < len(ids):
+                ids[i], ids[j] = ids[j], ids[i]
+            db = get_db()
+            db.executemany("UPDATE tests SET sort_order = ? WHERE id = ?", list(enumerate(ids)))
+            db.commit()
+    return redirect(url_for("structure", name=rel["name"]))
+
+
+@app.post("/release/<name>/groups/add")
+def structure_group_add(name):
+    rel = get_release(name)
+    if rel is None:
+        abort(404)
+    gname = (request.form.get("name") or "").strip()
+    if gname:
+        if q1("SELECT id FROM test_groups WHERE lower(name) = lower(?)", (gname,)):
+            flash(f'Section "{gname}" already exists.')
+        else:
+            db = get_db()
+            order = q1("SELECT COALESCE(MAX(sort_order) + 1, 0) AS o FROM test_groups")["o"]
+            db.execute("INSERT INTO test_groups (name, sort_order) VALUES (?, ?)", (gname, order))
+            db.commit()
+    return redirect(url_for("structure", name=rel["name"]))
+
+
+@app.post("/release/<name>/groups/<int:gid>/rename")
+def structure_group_rename(name, gid):
+    rel = get_release(name)
+    if rel is None:
+        abort(404)
+    new = (request.form.get("name") or "").strip()
+    if new:
+        if q1("SELECT id FROM test_groups WHERE lower(name) = lower(?) AND id != ?", (new, gid)):
+            flash(f'Section "{new}" already exists.')
+        else:
+            db = get_db()
+            db.execute("UPDATE test_groups SET name = ? WHERE id = ?", (new, gid))
+            db.commit()
+    return redirect(url_for("structure", name=rel["name"]))
+
+
+@app.post("/release/<name>/groups/<int:gid>/remove")
+def structure_group_remove(name, gid):
+    rel = get_release(name)
+    if rel is None:
+        abort(404)
+    db = get_db()
+    db.execute("DELETE FROM test_groups WHERE id = ?", (gid,))
+    db.commit()
+    return redirect(url_for("structure", name=rel["name"]))
 
 
 @app.errorhandler(404)

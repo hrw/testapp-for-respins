@@ -18,10 +18,25 @@
     </div>
     <select onchange="if (this.value) location.href = this.value" title="Switch release">
       {% for r in releases %}
-      <option value="{{ url_for('release', rid=r.id) }}" {{ "selected" if r.id == release.id }}>{{ r.name }}</option>
+      <option value="{{ url_for('release', name=r.name) }}" {{ "selected" if r.id == release.id }}>{{ r.name }}</option>
       {% endfor %}
     </select>
-    <form method="post" action="{{ url_for('releases_delete', rid=release.id) }}"
+    <details class="dropdown">
+      <summary class="btn primary">+ New release</summary>
+      <form method="post" action="{{ url_for('releases_add') }}" class="dd-form">
+        <input type="hidden" name="copy_from" value="{{ release.id }}">
+        <label>Build name
+          <input name="name" value="{{ suggested_name }}" required>
+        </label>
+        <label>Kernel
+          <input name="kernel" value="{{ release.kernel }}">
+        </label>
+        <button class="btn primary" type="submit">Create</button>
+        <div class="muted small">Starts with the spins &amp; tests of {{ release.name }}.</div>
+      </form>
+    </details>
+    <a class="btn" href="{{ url_for('structure', name=release.name) }}">Edit structure</a>
+    <form method="post" action="{{ url_for('releases_delete', name=release.name) }}"
           onsubmit="return confirm('Delete release {{ release.name }} and all its data?')">
       <button class="btn danger" type="submit">Delete</button>
     </form>
@@ -77,7 +92,7 @@
       <div class="muted small">No notes.</div>
       {% endfor %}
       <form class="note-form" method="post" action="{{ url_for('notes_add') }}">
-        <input type="hidden" name="release" value="{{ release.id }}">
+        <input type="hidden" name="release" value="{{ release.name }}">
         <input type="hidden" name="target" value="{{ t.id }}">
         <input name="author" placeholder="initials">
         <textarea name="text" placeholder="note…" required></textarea>

@@ -31,6 +31,13 @@
   </nav>
 </header>
 <main class="wrap{% block main_extra %}{% endblock %}">
+{% with messages = get_flashed_messages() %}
+{% if messages %}
+<div class="flashes">
+  {% for m in messages %}<div class="flash">{{ m }}</div>{% endfor %}
+</div>
+{% endif %}
+{% endwith %}
 {% block content %}{% endblock %}
 </main>
 <footer class="footer">Sign-offs are per tester — click a grid cell to update them.</footer>
