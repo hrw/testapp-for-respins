@@ -204,6 +204,13 @@ section h2 { font-size: 18px; border-bottom: 1px solid var(--border); padding-bo
 .add-inline { display: flex; gap: 6px; }
 .add-inline input { width: 200px; }
 
+/* tester stats page */
+.stats-table { width: 100%; border-collapse: collapse; }
+.stats-table th, .stats-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+.stats-table thead th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+.stats-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.stats-table .bar { display: inline-block; vertical-align: middle; margin-right: 8px; }
+
 /* legend */
 .legend-list { columns: 2; column-gap: 30px; margin: 0; padding-left: 18px; }
 .legend-list li { margin-bottom: 8px; break-inside: avoid; font-size: 13.5px; color: var(--muted); }

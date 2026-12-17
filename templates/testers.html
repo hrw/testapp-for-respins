@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Testers · Fedora QA Tracker{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>Testers</h1>
+    <p class="muted">How many builds each tester took part in — each release counts once per tester.</p>
+  </div>
+  <div class="head-side muted small">{{ releases_total }} releases · {{ testers|length }} testers</div>
+</div>
+
+<table class="stats-table">
+  <thead>
+    <tr>
+      <th>Tester</th>
+      <th class="num">Releases</th>
+      <th>Share of all releases</th>
+      <th class="num">Sign-offs</th>
+      <th>Last build</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for t in testers %}
+    <tr>
+      <td><span class="badge p-{{ t.id % 8 }}">{{ t.name }}</span></td>
+      <td class="num"><strong>{{ t.releases }}</strong></td>
+      <td>
+        <div class="bar" style="width: 160px"><span style="width: {{ t.pct }}%"></span></div>
+        <span class="muted small">{{ t.pct }}%</span>
+      </td>
+      <td class="num muted">{{ t.signoffs }}</td>
+      <td>
+        {%- if t.last_release_id -%}
+        <a href="{{ url_for('release', rid=t.last_release_id) }}">{{ t.last_release_name }}</a>
+        {%- else -%}
+        <span class="muted">—</span>
+        {%- endif -%}
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5" class="muted">No testers yet — import a sheet or sign off in a grid first.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

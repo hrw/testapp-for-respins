@@ -155,6 +155,39 @@ def release(rid):
     )
 
 
+# -------------------------------------------------------------- tester stats
+
+@app.get("/testers")
+def testers_page():
+    releases_total = q1("SELECT COUNT(*) AS n FROM releases")["n"]
+    rel_names = {r["id"]: r["name"] for r in q("SELECT id, name FROM releases")}
+
+    per_tester = {}
+    for row in q("SELECT DISTINCT tester_id, release_id FROM results"):
+        per_tester.setdefault(row["tester_id"], []).append(row["release_id"])
+
+    testers = []
+    for t in q("""
+        SELECT t.id, t.name,
+               COUNT(DISTINCT r.release_id) AS releases,
+               COUNT(r.id) AS signoffs
+        FROM testers t
+        LEFT JOIN results r ON r.tester_id = t.id
+        GROUP BY t.id
+    """):
+        rids = per_tester.get(t["id"], [])
+        last = max(rids, key=lambda rid: release_sort_key({"name": rel_names[rid], "id": rid})) if rids else None
+        testers.append({
+            "id": t["id"], "name": t["name"],
+            "releases": t["releases"], "signoffs": t["signoffs"],
+            "pct": round(100 * t["releases"] / releases_total) if releases_total else 0,
+            "last_release_id": last,
+            "last_release_name": rel_names.get(last, "—") if last else "—",
+        })
+    testers.sort(key=lambda t: (-t["releases"], -t["signoffs"], t["name"].lower()))
+    return render_template("testers.html", testers=testers, releases_total=releases_total)
+
+
 # -------------------------------------------------------------------- api
 
 @app.post("/api/cell")

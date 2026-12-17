@@ -88,7 +88,7 @@
 </section>
 
 <section id="testers">
-  <h2>Testers</h2>
+  <h2>Testers <a class="muted small" style="font-weight: 400" href="{{ url_for('testers_page') }}">→ stats</a></h2>
   <div class="tester-chips">
     {% for t in testers %}<span class="badge p-{{ t.id % 8 }}">{{ t.name }}</span>{% endfor %}
     <span class="muted small" {% if testers %}hidden{% endif %}>No testers yet.</span>

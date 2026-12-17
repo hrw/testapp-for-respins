@@ -58,6 +58,9 @@ Aplikacja wstaje na http://127.0.0.1:5000 (zmienne: `QAT_HOST`, `QAT_PORT`, `QAT
 
 - **Releases** — lista buildów z progresem; „New release" tworzy kolejny build
   (kopiuje spiny i testy z najnowszego release'u).
+- **Testers** (górny pasek) — statystyki udziału: w ilu buildach każdy tester
+  się podpisał (build liczy się raz), udział procentowy, łączna liczba
+  sign-offów i ostatni build.
 - **Siatka** — klik w komórkę otwiera modal: odhacz testery (sign-off), opcjonalnie
   dodaj notatkę do komórki (Ctrl+Enter zapisuje, Clear czyści). Pasek u góry = progres
   całego buildu, dolny wiersz = progres per spin. Kolory plakietek = testerzy.
